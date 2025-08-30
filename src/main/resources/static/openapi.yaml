@@ -1,0 +1,649 @@
+openapi: 3.1.0
+info:
+  title: Bank API
+  description:  REST API for managing users, admins, authentication, and bank cards.
+    Supports user registration, JWT-based authentication, and card operations.
+  version: 1.0.0
+servers:
+- url: http://localhost:8080
+  description: local server
+paths:
+  /api/user/transfer:
+    post:
+      tags:
+      - user-controller
+      summary: Transfer money between user cards
+      description: Transfers a specified amount from one card to another if both belong to the authenticated user.
+      operationId: transfer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferRequest"
+        required: true
+      responses:
+        "200":
+          description: Successful transfer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferResponse"
+        "400":
+          description: Bad request (invalid input or insufficient funds)
+        "404":
+          description: Card not found
+        "403":
+          description: Forbidden (access denied or cards do not belong to user)
+  /api/auth/register:
+    post:
+      tags:
+      - auth-controller
+      operationId: register
+      summary: Register a new user
+      description: Creates a new user account with username and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: User successfully registered
+          content:
+            application/json:
+              schema:
+                type: string
+                example: "User registered: testUser"
+        "400":
+          description: Invalid input (e.g. username/password validation failed)
+        "409":
+          description: User with this username already exists
+  /api/auth/login:
+    post:
+      tags:
+      - auth-controller
+      summary: Authenticate user
+      description: Authenticates user and returns JWT token
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          description: Successful authentication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: Invalid input
+        "401":
+          description: Unauthorized (invalid username or password)
+  /api/admin/cards/{id}:
+    post:
+      tags:
+      - admin-controller
+      operationId: createCardForUser
+      summary: Create a card for a user
+      description: Creates a new card for a specified user by user ID
+      parameters:
+      - name: id
+        in: path
+        description: ID of the user to create the card for
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CardRequest"
+        required: true
+      responses:
+        "200":
+          description: Card successfully created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardResponse"
+        "400":
+          description: Invalid input (validation errors)
+        "404":
+          description: User not found
+    delete:
+      tags:
+      - admin-controller
+      operationId: deleteCard
+      summary: Delete a card
+      description: Deletes a card by its ID
+      parameters:
+      - name: id
+        in: path
+        description: ID of the card to delete
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Card successfully deleted
+          application/json:
+            schema:
+              type: string
+              example: "Card deleted"
+        "404":
+          description: Card not found
+  /api/user/cards/{id}/request-block:
+    patch:
+      tags:
+      - user-controller
+      summary: Request card blocking
+      description: Sends a request to block a specific card owned by the authenticated user.
+      operationId: requestBlockCard
+      parameters:
+      - name: id
+        in: path
+        description: ID of the card to block
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Blocking request sent successfully
+          content:
+            application/json:
+              schema:
+                type: string
+                example: "Card blocking request sent"
+        "400":
+          description: Invalid card ID
+        "403":
+          description: Forbidden (access denied or cards do not belong to user)
+        "404":
+          description: Card not found
+  /api/admin/users/{id}/unblock:
+    patch:
+      tags:
+      - admin-controller
+      operationId: unblockUser
+      summary: Unblock a user
+      description: Unblocks a user account by setting its status to enabled
+      parameters:
+      - name: id
+        in: path
+        description: ID of the user to unblock
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: User successfully unblocked
+          content:
+            application/json:
+              schema:
+                type: string
+                example: "User is unblocked"
+          "404":
+            description: User not found
+  /api/admin/users/{id}/block:
+    patch:
+      tags:
+      - admin-controller
+      summary: Block a user
+      description: Blocks a user account by setting its status to disabled
+      operationId: blockUser
+      parameters:
+      - name: id
+        in: path
+        description: ID of the user to block
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: User successfully blocked
+          content:
+            application/json:
+              schema:
+                type: string
+                example: "User is blocked"
+          "404":
+            description: User not found
+  /api/admin/cards/{id}/block:
+    patch:
+      tags:
+      - admin-controller
+      operationId: blockCard
+      summary: Block a card
+      description: Blocks a card by setting its status to BLOCKED
+      parameters:
+      - name: id
+        in: path
+        description: ID of the card to block
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Card successfully blocked
+          content:
+            application/json:
+              schema:
+                type: string
+                example: "Card blocked"
+          "404":
+            description: Card not found
+  /api/admin/cards/{id}/activate:
+    patch:
+      tags:
+      - admin-controller
+      operationId: activateCard
+      summary: Activate a card
+      description: Activates a card by setting its status to ACTIVE
+      parameters:
+      - name: id
+        in: path
+        description: ID of the card to activate
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Card successfully activated
+          content:
+            application/json:
+              schema:
+                type: string
+                example: "Card activated"
+          "404":
+            description: Card not found
+  /api/user/transactions:
+    get:
+      tags:
+      - user-controller
+      summary: Get user transactions
+      description: Returns a list of all transactions for the authenticated user
+      operationId: getUserTransactions
+      responses:
+        "200":
+          description: List of user transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TransactionResponse"
+          "403":
+            description: User not authenticated
+  /api/user/cards:
+    get:
+      tags:
+      - user-controller
+      operationId: getUserCards
+      summary: Get user cards
+      description: Returns a paginated list of cards owned by the authenticated user. You can filter by card number or status.
+      parameters:
+      - name: page
+        in: query
+        description: Page number
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        description: Number of items per page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+      - name: search
+        in: query
+        required: false
+        description: Search string for card number
+        schema:
+          type: string
+      - name: status
+        in: query
+        description: Filter cards by status
+        required: false
+        schema:
+          type: string
+          enum:
+          - ACTIVE
+          - BLOCKED
+          - EXPIRED
+      responses:
+          "200":
+            description: Paginated list of user cards
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/PageCardResponse"
+          "403":
+            description: User not authenticated
+  /api/admin/users:
+    get:
+      tags:
+      - admin-controller
+      summary: Get all users
+      description: Returns a list of all users in the system. Requires admin privileges.
+      operationId: getAllUsers
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserResponse"
+          "403":
+            description: Admin access required
+  /api/admin/cards:
+    get:
+      tags:
+      - admin-controller
+      summary: Get all cards
+      description: Returns a list of all cards in the system. Requires admin privileges.
+      operationId: getAllCards
+      responses:
+        "200":
+          description: List of cards
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CardResponse"
+          "403":
+            description: Admin access required
+  /api/admin/users/{id}:
+    delete:
+      tags:
+      - admin-controller
+      summary: Delete a user
+      description: Deletes a user by ID. Requires admin privileges.
+      operationId: deleteUser
+      parameters:
+      - name: id
+        in: path
+        description: ID of the user to delete
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: User deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "User deleted successfully"
+          "404":
+            description: User not found
+          "403":
+            description: Admin access required
+components:
+  schemas:
+    TransferRequest:
+      type: object
+      properties:
+        fromCardId:
+          type: integer
+          format: int64
+        toCardId:
+          type: integer
+          format: int64
+        amount:
+          type: number
+          minimum: 1.0
+      required:
+      - amount
+      - fromCardId
+      - toCardId
+    TransferResponse:
+      type: object
+      properties:
+        transactionId:
+          type: integer
+          format: int64
+          example: 98765
+        fromCardMasked:
+          type: string
+          example: "**** **** **** 1234"
+        toCardMasked:
+          type: string
+          example: "**** **** **** 5678"
+        amount:
+          type: number
+          format: double
+          example: 150.75
+        senderBalanceAfter:
+          type: number
+          format: double
+          example: 849.25
+        timestamp:
+          type: string
+          format: date-time
+          example: "2025-08-28T14:35:22Z"
+    LoginRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          example: testUser
+        password:
+          type: string
+          minLength: 6
+          example: secret123
+      required:
+        - username
+        - password
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+    CardRequest:
+      type: object
+      properties:
+        cardNumber:
+          type: string
+          minLength: 16
+          pattern: "\\d{16}"
+          example: "1234567812345678"
+        expirationDate:
+          type: string
+          format: date
+          example: "2030-12-31"
+        balance:
+          type: number
+          minimum: 0.0
+          example: 1000.00
+      required:
+      - balance
+      - cardNumber
+      - expirationDate
+    TransactionResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Unique identifier of the transaction
+          example: 1
+        fromCardMasked:
+          type: string
+          description: Masked number of the card from which money was sent
+          example: "**** **** **** 1234"
+        toCardMasked:
+          type: string
+          description: Masked number of the card to which money was sent
+          example: "**** **** **** 5678"
+        amount:
+          type: number
+          description: Amount transferred
+          example: 250.75
+        timestamp:
+          type: string
+          format: date-time
+          description: Timestamp of the transaction
+          example: "2025-08-28T14:35:00"
+    CardResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        maskedNumber:
+          type: string
+          example: "**** **** **** 5678"
+        expirationDate:
+          type: string
+          format: date
+          example: "2030-12-31"
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - BLOCKED
+          - EXPIRED
+        balance:
+          type: number
+          example: 1000.00
+        owner:
+          type: string
+          example: "testUser"
+    PageCardResponse:
+      type: object
+      description: Paginated response containing cards
+      properties:
+        totalPages:
+            type: integer
+            format: int32
+            description: Total number of pages
+            example: 5
+        totalElements:
+            type: integer
+            format: int64
+            description: Total number of cards
+            example: 50
+        size:
+            type: integer
+            format: int32
+            description: Number of cards per page
+            example: 10
+        number:
+            type: integer
+            format: int32
+            description: Current page number (0-based)
+            example: 0
+        numberOfElements:
+            type: integer
+            format: int32
+            description: Number of cards in the current page
+            example: 10
+        first:
+            type: boolean
+            description: True if this is the first page
+            example: true
+        last:
+            type: boolean
+            description: True if this is the last page
+            example: false
+        empty:
+            type: boolean
+            description: True if the page has no cards
+            example: false
+        content:
+            type: array
+            description: List of card details
+            items:
+              $ref: "#/components/schemas/CardResponse"
+        pageable:
+            $ref: "#/components/schemas/PageableObject"
+        sort:
+            $ref: "#/components/schemas/SortObject"
+    PageableObject:
+      type: object
+      properties:
+        offset:
+            type: integer
+            format: int64
+            description: Offset of the current page
+            example: 0
+        paged:
+            type: boolean
+            description: True if paging is applied
+            example: true
+        unpaged:
+            type: boolean
+            description: True if paging is not applied
+            example: false
+        sort:
+            $ref: "#/components/schemas/SortObject"
+        pageNumber:
+            type: integer
+            format: int32
+            description: Current page number
+            example: 0
+        pageSize:
+            type: integer
+            format: int32
+            description: Size of the page
+            example: 10
+    SortObject:
+      type: object
+      properties:
+        empty:
+          type: boolean
+          description: True if no sorting is applied
+          example: false
+        sorted:
+          type: boolean
+          description: True if sorting is applied
+          example: true
+        unsorted:
+          type: boolean
+          description: True if unsorted
+          example: false
+    UserResponse:
+      type: object
+      description: User details
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Unique identifier of the user
+          example: 1
+        username:
+          type: string
+          description: Username of the user
+          example: "user"
+        role:
+          type: string
+          description: Role of the user
+          enum:
+            - ADMIN
+            - USER
+          example: "USER"
